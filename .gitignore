@@ -1,0 +1,24 @@
+# Build artifacts
+bin/
+*.exe
+*.o
+*.obj
+
+# Runtime data
+data/
+
+# Test / scratch outputs
+*.out
+*.err
+*.log
+in.txt
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# Personal planning docs (not shared)
+KEHOACH.md
+COMMIT_PLAN.md
+tests/
