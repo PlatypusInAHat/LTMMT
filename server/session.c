@@ -1,5 +1,6 @@
 #include "session.h"
 #include "util.h"
+#include <stdio.h>
 #include <string.h>
 
 static session_t g_sess[SESSION_MAX];
