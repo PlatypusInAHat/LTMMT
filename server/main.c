@@ -1,5 +1,8 @@
 #include "net.h"
 #include "proto.h"
+#include "handlers.h"
+#include "session.h"
+#include "storage.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,34 +30,19 @@ static int add_client(SOCKET fd, const char *ip) {
 
 static void drop_client(int idx) {
     if (g_clients[idx].fd != INVALID_SOCKET) {
+        session_drop_by_fd(g_clients[idx].fd);
         closesocket(g_clients[idx].fd);
         g_clients[idx].fd = INVALID_SOCKET;
         g_clients[idx].ip[0] = '\0';
     }
 }
 
-static void echo_handle(int idx, char *buf, int len) {
-    proto_msg m;
-    if (proto_parse(buf, len, &m) < 1) {
-        const char *err[] = {"ERR", "bad_msg"};
-        char out[128]; int n = proto_format(out, sizeof(out), 2, err);
-        send_frame(g_clients[idx].fd, out, n);
-        return;
-    }
-    printf("[%s] cmd=%s argc=%d\n", g_clients[idx].ip, m.argv[0], m.argc);
-    const char *a[] = {"OK", m.argv[0]};
-    char out[BUF_CAP];
-    int n = proto_format(out, sizeof(out), 2, a);
-    if (n > 0) send_frame(g_clients[idx].fd, out, n);
-}
-
 int main(int argc, char **argv) {
     int port = (argc > 1) ? atoi(argv[1]) : 5500;
 
-    if (net_startup() != 0) {
-        fprintf(stderr, "WSAStartup failed\n");
-        return 1;
-    }
+    if (net_startup() != 0) { fprintf(stderr, "WSAStartup failed\n"); return 1; }
+    storage_init();
+    session_init();
 
     for (int i = 0; i < MAX_CLIENTS; i++) g_clients[i].fd = INVALID_SOCKET;
 
@@ -95,8 +83,7 @@ int main(int argc, char **argv) {
             SOCKET nfd = accept(listen_fd, (struct sockaddr *)&ca, &cal);
             if (nfd != INVALID_SOCKET) {
                 char ip[64];
-                snprintf(ip, sizeof(ip), "%s:%d",
-                         inet_ntoa(ca.sin_addr), ntohs(ca.sin_port));
+                snprintf(ip, sizeof(ip), "%s:%d", inet_ntoa(ca.sin_addr), ntohs(ca.sin_port));
                 int idx = add_client(nfd, ip);
                 if (idx < 0) closesocket(nfd);
                 else printf("+ client %s (slot %d)\n", ip, idx);
@@ -116,7 +103,10 @@ int main(int argc, char **argv) {
                 continue;
             }
             buf[len] = '\0';
-            echo_handle(i, buf, len);
+            proto_msg m;
+            if (proto_parse(buf, len, &m) < 1) { send_err(fd, "bad_msg"); continue; }
+            printf("[%s] cmd=%s argc=%d\n", g_clients[i].ip, m.argv[0], m.argc);
+            dispatch(fd, &m);
         }
     }
 
