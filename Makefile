@@ -5,7 +5,7 @@ CLIENT_LDFLAGS = -lws2_32
 
 COMMON_SRC = common/net.c common/proto.c common/util.c common/storage.c common/store_api.c
 SERVER_SRC = server/main.c server/dispatch.c server/session.c server/auth.c server/places.c server/friends.c server/tags.c server/activity.c $(COMMON_SRC)
-CLIENT_SRC = client/main.c common/net.c common/proto.c
+CLIENT_SRC = client/menu.c common/net.c common/proto.c
 
 BIN = bin
 
