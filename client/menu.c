@@ -272,7 +272,9 @@ static void show_list(const char *reply, const char *type) {
     }
     const char *p = reply + n;
     if (!*p) { puts("Danh sach rong."); return; }
-    if (strcmp(type, "list") == 0) puts("   ID | Chu so huu | Ten | Dia chi | Danh muc | Quyen");
+    if (strcmp(type, "list") == 0) puts("   ID | Chủ sở hữu | Tên | Địa chỉ | Danh mục | Quyền");
+    if (!strcmp(type, "friends")) puts("   Tài khoản | Trạng thái | Chiều lời mời");
+    if (!strcmp(type, "tags")) puts("   ID | Người gắn thẻ | Tên | Địa chỉ");
     int count = 0;
     while (*p == '|') {
         p++;
@@ -308,7 +310,7 @@ static void login_user(void) {
     if (strncmp(reply, "OK|login|", 9) == 0 && strlen(reply + 9) == 32) {
         strcpy(client.token, reply + 9);
         strcpy(client.username, user);
-        printf("Dang nhap thanh cong: %s\n", user);
+        printf("Đăng nhập thanh cong: %s\n", user);
     } else show_result(reply);
 }
 
@@ -344,7 +346,12 @@ static int pick_category(char selected[32]) {
             return 0;
         }
         codes[count++] = code;
-        printf("%d. %s\n", count, code);
+        const char *label = code;
+        if (!strcmp(code, "FOOD")) label = "Ăn uống";
+        else if (!strcmp(code, "CAFE")) label = "Quán cà phê";
+        else if (!strcmp(code, "CINEMA")) label = "Rạp phim";
+        else if (!strcmp(code, "FASHION")) label = "Thời trang";
+        printf("%d. %s\n", count, label);
         code = next;
     }
     char choice[16];
@@ -382,7 +389,7 @@ static void place_edit(void) {
 static void place_delete(void) {
     char id[32], yes[8], reply[MAX_FRAME + 1];
     if (!input_value("ID: ", id, sizeof(id), 2)) return;
-    if (input_line("Xoa dia diem nay? (y/n): ", yes, sizeof(yes)) != 1 || strcmp(yes, "y") != 0) return;
+    if (input_line("Xóa địa điểm nay? (y/n): ", yes, sizeof(yes)) != 1 || strcmp(yes, "y") != 0) return;
     const char *args[] = {"PLACE_DEL", client.token, id};
     if (send_command(3, args, reply)) show_result(reply);
 }
@@ -413,12 +420,77 @@ static void friend_action(const char *cmd) {
 }
 
 
+/* Keep the first field of each eligible row, separated by spaces.
+   Place IDs and usernames cannot contain spaces. */
+static int tag_options(const char *cmd, const char *prefix, char *options) {
+    char reply[MAX_FRAME + 1];
+    const char *args[] = {cmd, client.token};
+    if (!send_command(2, args, reply)) return 0;
+    size_t n = strlen(prefix);
+    if (strncmp(reply, prefix, n) || (reply[n] && reply[n] != '|')) {
+        show_result(reply);
+        return 0;
+    }
+    options[0] = 0;
+    char *out = options;
+    int places = strcmp(cmd, "PLACE_LIST") == 0;
+    char *ctx = NULL;
+    for (char *row = strtok_s(reply + n, "|", &ctx); row; row = strtok_s(NULL, "|", &ctx)) {
+        char *fields = strchr(row, ';');
+        if (!fields) continue;
+        *fields++ = 0;
+        const char *flag = strrchr(fields, ';');
+        if (places ? (!flag || strcmp(flag, ";OWN")) : strncmp(fields, "ACCEPTED;", 9)) continue;
+        if (places) {
+            char *name = strchr(fields, ';');
+            if (!name) continue;
+            ++name;
+            name[strcspn(name, ";")] = 0;
+            printf("  %s. %s\n", row, name);
+        } else printf("  %s\n", row);
+        if (out != options) *out++ = ' ';
+        size_t len = strlen(row);
+        memcpy(out, row, len + 1);
+        out += len;
+    }
+    if (!*options) puts(places ? "Bạn chưa có địa điểm." : "Bạn chưa có bạn bè để gắn thẻ.");
+    return *options != 0;
+}
+
+static int has_option(const char *options, const char *value) {
+    size_t n = strlen(value);
+    while (*options) {
+        size_t len = strcspn(options, " ");
+        if (n == len && !strncmp(options, value, len)) return 1;
+        options += len;
+        if (*options) ++options;
+    }
+    return 0;
+}
+
 static void place_tag(void) {
-    char id[32], user[64], reply[MAX_FRAME + 1];
-    if (!input_value("ID dia diem: ", id, sizeof(id), 2) ||
-        !input_value("Tai khoan ban be: ", user, sizeof(user), 1)) return;
-    const char *args[] = {"PLACE_TAG", client.token, id, user};
-    if (send_command(4, args, reply)) show_result(reply);
+    char options[MAX_FRAME + 1], reply[MAX_FRAME + 1], id[32], names[512];
+    puts("Địa điểm của bạn");
+    if (!tag_options("PLACE_LIST", "OK|list", options)) return;
+    if (!input_value("Chọn ID địa điểm: ", id, sizeof(id), 2)) return;
+    if (!has_option(options, id)) { puts("ID ngoài danh sách."); return; }
+    puts("Bạn bè có thể gắn thẻ");
+    if (!tag_options("FRIEND_LIST", "OK|friends", options)) return;
+    if (input_line("Nhập các tài khoản, cách nhau bằng dấu cách: ", names, sizeof(names)) != 1) return;
+    char *selected[sizeof(names)/2], *ctx = NULL;
+    int count = 0;
+    for (char *user = strtok_s(names, " \t", &ctx); user; user = strtok_s(NULL, " \t", &ctx)) {
+        if (!has_option(options, user)) { printf("Ngoài danh sách: %s\n", user); return; }
+        int i = 0;
+        while (i < count && strcmp(selected[i], user)) ++i;
+        if (i == count) selected[count++] = user;
+    }
+    for (int i = 0; i < count; ++i) {
+        const char *args[] = {"PLACE_TAG", client.token, id, selected[i]};
+        if (!send_command(4, args, reply)) return;
+        printf("%s: ", selected[i]);
+        if (!show_result(reply)) return;
+    }
 }
 
 static void tag_list(void) {
@@ -429,25 +501,25 @@ static void tag_list(void) {
 
 static void menu(void) {
     if (!client.token[0]) {
-        puts("\n=== QUAN LY DIA DIEM ===");
-        puts("1. Dang ky");
-        puts("2. Dang nhap");
-        puts("0. Thoat");
+        puts("\n=== QUẢN LÝ ĐỊA ĐIỂM ===");
+        puts("1. Đăng ký");
+        puts("2. Đăng nhập");
+        puts("0. Thoát");
     } else {
         printf("\n=== %s ===\n", client.username);
-        puts("1. Xem dia diem");
-        puts("2. Them dia diem");
-        puts("3. Sua dia diem");
-        puts("4. Xoa dia diem");
-        puts("5. Xem ban be va loi moi");
-        puts("6. Gui loi moi ket ban");
-        puts("7. Chap nhan loi moi");
-        puts("8. Tu choi loi moi");
-        puts("9. Huy ket ban");
-        puts("10. Tag dia diem cho ban");
-        puts("11. Xem dia diem duoc tag");
-        puts("12. Dang xuat");
-        puts("0. Thoat");
+        puts("1. Xem địa điểm");
+        puts("2. Thêm địa điểm");
+        puts("3. Sửa địa điểm");
+        puts("4. Xóa địa điểm");
+        puts("5. Xem bạn bè và lời mời");
+        puts("6. Gửi lời mời kết bạn");
+        puts("7. Chấp nhận lời mời");
+        puts("8. Từ chối lời mời");
+        puts("9. Hủy kết bạn");
+        puts("10. Gắn thẻ bạn bè vào địa điểm");
+        puts("11. Xem địa điểm được gắn thẻ");
+        puts("12. Đăng xuất");
+        puts("0. Thoát");
     }
 }
 

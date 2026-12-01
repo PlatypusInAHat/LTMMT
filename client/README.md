@@ -8,7 +8,7 @@ Tai thu muc goc:
 
 ```powershell
 mkdir bin
-gcc -std=c11 -Wall -Wextra -O2 -Iinclude client/main.c common/net.c common/proto.c -o bin/client.exe -lws2_32
+gcc -std=c11 -Wall -Wextra -O2 -Iinclude client/menu.c common/net.c common/proto.c -o bin/client.exe -lws2_32
 gcc -std=c11 -Wall -Wextra -O2 -Iinclude server/*.c common/*.c -o bin/server.exe -lws2_32 -lbcrypt
 ```
 
@@ -35,4 +35,4 @@ powershell -ExecutionPolicy Bypass -File .\client\checks\run_tests.ps1
 powershell -ExecutionPolicy Bypass -File .\client\checks\smoke.ps1
 ```
 
-Server hien tai chua co lenh quan ly danh muc dia diem va luu dia diem duoc chia se vao danh muc rieng.
+Khi thêm hoặc sửa địa điểm, chọn danh mục từ danh sách Server trả về. Trong mục 10, chọn ID địa điểm của mình và nhập một hoặc nhiều tài khoản bạn bè cách nhau bằng dấu cách. Mục 11 hiển thị địa điểm đã được gắn thẻ.
