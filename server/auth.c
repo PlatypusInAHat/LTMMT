@@ -65,7 +65,7 @@ int h_login(SOCKET fd, proto_msg *m) {
     if (n > 0) send_frame(fd, out, n);
 
     FILE *tf;
-    if (fopen_s(&tf, TAGS_FILE, "rb") == 0 && tf) {
+    if (fopen_s(&tf, TAGS_FILE, "r+b") == 0 && tf) {
         char line[4096];
         while (fgets(line, sizeof(line), tf)) {
             char buf[4096]; snprintf(buf, sizeof(buf), "%s", line);
@@ -82,7 +82,16 @@ int h_login(SOCKET fd, proto_msg *m) {
             const char *na[] = { "NOTIFY", "TAG", pid, tagger };
             char nout[512];
             int nn = proto_format(nout, sizeof(nout), 4, na);
-            if (nn > 0) send_frame(fd, nout, nn);
+            if (nn <= 0 || send_frame(fd, nout, nn) <= 0) break;
+
+            /* Binary mode keeps file offsets equal to byte offsets in line. */
+            long next = ftell(tf);
+            long flag_offset = next - (long)strlen(line) + (long)(delv - buf);
+            if (next < 0 || fseek(tf, flag_offset, SEEK_SET) != 0 ||
+                fputc('1', tf) == EOF || fseek(tf, next, SEEK_SET) != 0) {
+                activity_log(u, "NOTIFY", "delivery flag write failed");
+                break;
+            }
         }
         fclose(tf);
     }
