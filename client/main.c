@@ -188,27 +188,75 @@ static int send_command(int n, const char *args[], char *out) {
     LeaveCriticalSection(&client.lock);
     if (!ok) {
         shutdown(client.sock, SD_BOTH);
-        puts("Server khong phan hoi hoac mat ket noi.");
+        if (result == WAIT_TIMEOUT)
+    puts("Het thoi gian cho phan hoi tu Server.");
+        else
+    puts("Mat ket noi khi dang cho phan hoi.");
     }
     return ok;
 }
 
+
 static int show_result(const char *reply) {
     if (strncmp(reply, "ERR|", 4) == 0) {
-        printf("Loi: %s\n", reply + 4);
-        if (strcmp(reply + 4, "auth") == 0) {
+        const char *error = reply + 4;
+        const char *msg = error;
+
+        if (strcmp(error, "bad_pw") == 0)
+            msg = "Sai mat khau.";
+        else if (strcmp(error, "no_user") == 0)
+            msg = "Tai khoan khong ton tai.";
+        else if (strcmp(error, "exists") == 0)
+            msg = "Du lieu da ton tai.";
+        else if (strcmp(error, "bad_user") == 0)
+            msg = "Ten tai khoan khong hop le.";
+        else if (strcmp(error, "empty") == 0)
+            msg = "Du lieu khong duoc de trong.";
+        else if (strcmp(error, "args") == 0)
+            msg = "Thieu tham so.";
+        else if (strcmp(error, "auth") == 0)
+            msg = "Phien dang nhap khong hop le.";
+        else if (strcmp(error, "no_id") == 0)
+            msg = "Khong tim thay dia diem.";
+        else if (strcmp(error, "not_owner") == 0)
+            msg = "Ban khong co quyen sua hoac xoa dia diem.";
+        else if (strcmp(error, "no_place") == 0)
+            msg = "Dia diem khong ton tai.";
+        else if (strcmp(error, "not_friend") == 0)
+            msg = "Hai tai khoan chua ket ban.";
+        else if (strcmp(error, "self") == 0)
+            msg = "Khong the thuc hien voi chinh minh.";
+        else if (strcmp(error, "no_req") == 0)
+            msg = "Khong tim thay loi moi ket ban.";
+        else if (strcmp(error, "no_rel") == 0)
+            msg = "Khong tim thay quan he ban be.";
+        else if (strcmp(error, "state") == 0)
+            msg = "Trang thai loi moi khong hop le.";
+        else if (strcmp(error, "io") == 0)
+            msg = "Server khong the doc ghi du lieu.";
+        else if (strcmp(error, "sess") == 0)
+            msg = "Khong tao duoc phien dang nhap.";
+        else if (strcmp(error, "unknown_cmd") == 0)
+            msg = "Lenh khong duoc ho tro.";
+
+        printf("Loi: %s\n", msg);
+
+        if (strcmp(error, "auth") == 0) {
             client.token[0] = '\0';
             client.username[0] = '\0';
         }
         return 0;
     }
+
     if (strncmp(reply, "OK|", 3) == 0) {
         printf("Thanh cong: %s\n", reply + 3);
         return 1;
     }
+
     printf("Phan hoi: %s\n", reply);
     return 0;
 }
+
 
 static void show_list(const char *reply, const char *type) {
     if (strcmp(reply, "OK|empty") == 0) { puts("Danh sach rong."); return; }
