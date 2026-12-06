@@ -353,12 +353,25 @@ static void friend_list(void) {
     if (send_command(2, args, reply)) show_list(reply, "friends");
 }
 
+
 static void friend_action(const char *cmd) {
     char user[64], reply[MAX_FRAME + 1];
     if (!input_value("Tai khoan ban be: ", user, sizeof(user), 1)) return;
+
+    if (strcmp(cmd, "UNFRIEND") == 0) {
+        char confirm[8];
+        if (input_line("Ban co chac muon huy ket ban? (y/n): ",
+                       confirm, sizeof(confirm)) != 1 ||
+            strcmp(confirm, "y") != 0) {
+            puts("Da huy thao tac.");
+            return;
+        }
+    }
+
     const char *args[] = {cmd, client.token, user};
     if (send_command(3, args, reply)) show_result(reply);
 }
+
 
 static void place_tag(void) {
     char id[32], user[64], reply[MAX_FRAME + 1];
