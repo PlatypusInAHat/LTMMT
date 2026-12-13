@@ -26,7 +26,15 @@ int main(void) {
     assert(proto_parse(reply, (int)strlen(reply), &msg) == 2);
     assert(strcmp(msg.argv[0], "ERR") == 0);
     assert(strcmp(msg.argv[1], "unknown_cmd") == 0);
+    
+    char with_newlines[] = "LOGIN|quang|abc123\r\n";
 
+    assert(proto_parse(with_newlines,
+                   (int)strlen(with_newlines), &msg) == 3);
+
+    assert(strcmp(msg.argv[0], "LOGIN") == 0);
+    assert(strcmp(msg.argv[1], "quang") == 0);
+    assert(strcmp(msg.argv[2], "abc123") == 0);
     puts("PASS: test_proto");
     return 0;
 }
