@@ -29,6 +29,7 @@ static const route_t ROUTES[] = {
     { "REGISTER",       h_register },
     { "LOGIN",          h_login },
     { "LOGOUT",         h_logout },
+    { "CATEGORY_LIST",  h_category_list },
     { "PLACE_ADD",      h_place_add },
     { "PLACE_LIST",     h_place_list },
     { "PLACE_EDIT",     h_place_edit },

@@ -15,16 +15,43 @@ static int need_login(SOCKET fd, proto_msg *m, char *out_user) {
     return 0;
 }
 
+static const char *const categories[] = { "FOOD", "CAFE", "CINEMA", "FASHION" };
+
+int h_category_list(SOCKET fd, proto_msg *m) {
+    char user[USER_LEN];
+    if (need_login(fd, m, user) != 0) return 0;
+    if (m->argc != 2) return send_err(fd, "args");
+    char reply[256] = "OK|categories|";
+    size_t pos = strlen(reply);
+    for (size_t i = 0; i < sizeof(categories)/sizeof(categories[0]); ++i) {
+        int n = snprintf(reply + pos, sizeof(reply) - pos, "%s%s", i ? ";" : "", categories[i]);
+        if (n < 0 || (size_t)n >= sizeof(reply) - pos) return send_err(fd, "size");
+        pos += n;
+    }
+    return send_frame(fd, reply, (int)pos);
+}
+
+static const char *place_error(const char *name, const char *addr, const char *category) {
+    if (!*name || !*addr || strlen(name) > 255 || strlen(addr) > 255 ||
+        strchr(name, ';') || strchr(addr, ';')) return "args";
+    for (size_t i = 0; i < sizeof(categories)/sizeof(categories[0]); ++i)
+        if (strcmp(categories[i], category) == 0) return NULL;
+    return "bad_category";
+}
+
 int h_place_add(SOCKET fd, proto_msg *m) {
     char u[USER_LEN];
     if (need_login(fd, m, u) != 0) return 0;
-    if (m->argc < 4) return send_err(fd, "args");
+    if (m->argc != 5) return send_err(fd, "args");
     const char *name = m->argv[2];
     const char *addr = m->argv[3];
+    const char *category = m->argv[4];
+    const char *error = place_error(name, addr, category);
+    if (error) return send_err(fd, error);
     int id = places_next_id();
     FILE *f;
     if (fopen_s(&f, PLACES_FILE, "ab") != 0 || !f) return send_err(fd, "io");
-    fprintf(f, "%d|%s|%s|%s\n", id, u, name, addr);
+    fprintf(f, "%d|%s|%s|%s|%s\n", id, u, name, addr, category);
     fclose(f);
     char idbuf[16]; snprintf(idbuf, sizeof(idbuf), "%d", id);
     activity_log(u, "PLACE_ADD", idbuf);
@@ -56,12 +83,15 @@ int h_place_list(SOCKET fd, proto_msg *m) {
         *s3 = '\0';
         char *addr = s3 + 1;
         char *e = strpbrk(addr, "\r\n"); if (e) *e = '\0';
+        char *sep = strchr(addr, '|');
+        const char *category = "";
+        if (sep) { *sep = 0; category = sep + 1; }
         const char *flag;
         if (strcmp(owner, u) == 0) flag = "OWN";
         else if (friends_are_accepted(u, owner)) flag = "SHARED";
         else continue;
-        int w = snprintf(reply + pos, sizeof(reply) - pos, "|%d;%s;%s;%s;%s",
-                         id, owner, name, addr, flag);
+        int w = snprintf(reply + pos, sizeof(reply) - pos, "|%d;%s;%s;%s;%s;%s",
+                         id, owner, name, addr, category, flag);
         if (w < 0 || w >= (int)(sizeof(reply) - pos)) break;
         pos += w;
     }
@@ -73,11 +103,14 @@ int h_place_list(SOCKET fd, proto_msg *m) {
 int h_place_edit(SOCKET fd, proto_msg *m) {
     char u[USER_LEN];
     if (need_login(fd, m, u) != 0) return 0;
-    if (m->argc < 5) return send_err(fd, "args");
+    if (m->argc != 6) return send_err(fd, "args");
     int tid = atoi(m->argv[2]);
     const char *new_name = m->argv[3];
     const char *new_addr = m->argv[4];
 
+    const char *category = m->argv[5];
+    const char *error = place_error(new_name, new_addr, category);
+    if (error) return send_err(fd, error);
     FILE *f;
     if (fopen_s(&f, PLACES_FILE, "rb") != 0 || !f) return send_err(fd, "io");
     char tmpp[MAX_PATH];
@@ -98,14 +131,18 @@ int h_place_edit(SOCKET fd, proto_msg *m) {
             found = 1;
             if (strcmp(owner, u) != 0) { fputs(line, g); continue; }
             owned = 1;
-            fprintf(g, "%d|%s|%s|%s\n", id, u, new_name, new_addr);
+            fprintf(g, "%d|%s|%s|%s|%s\n", id, u, new_name, new_addr, category);
         } else {
             fputs(line, g);
         }
     }
-    fclose(f); fclose(g);
-    remove(PLACES_FILE);
-    rename(tmpp, PLACES_FILE);
+    int failed = ferror(f) || ferror(g);
+    fclose(f);
+    if (fclose(g) != 0) failed = 1;
+    if (failed || !MoveFileExA(tmpp, PLACES_FILE, MOVEFILE_REPLACE_EXISTING)) {
+        remove(tmpp);
+        return send_err(fd, "io");
+    }
     if (!found) return send_err(fd, "no_id");
     if (!owned) return send_err(fd, "not_owner");
     char idbuf[16]; snprintf(idbuf, sizeof(idbuf), "%d", tid);
@@ -143,9 +180,13 @@ int h_place_del(SOCKET fd, proto_msg *m) {
         }
         if (keep) fputs(line, g);
     }
-    fclose(f); fclose(g);
-    remove(PLACES_FILE);
-    rename(tmpp, PLACES_FILE);
+    int failed = ferror(f) || ferror(g);
+    fclose(f);
+    if (fclose(g) != 0) failed = 1;
+    if (failed || !MoveFileExA(tmpp, PLACES_FILE, MOVEFILE_REPLACE_EXISTING)) {
+        remove(tmpp);
+        return send_err(fd, "io");
+    }
     if (!found) return send_err(fd, "no_id");
     if (!owned) return send_err(fd, "not_owner");
     char idbuf[16]; snprintf(idbuf, sizeof(idbuf), "%d", tid);

@@ -12,6 +12,7 @@ int h_register(SOCKET fd, proto_msg *m);
 int h_login(SOCKET fd, proto_msg *m);
 int h_logout(SOCKET fd, proto_msg *m);
 
+int h_category_list(SOCKET fd, proto_msg *m);
 int h_place_add(SOCKET fd, proto_msg *m);
 int h_place_list(SOCKET fd, proto_msg *m);
 int h_place_edit(SOCKET fd, proto_msg *m);

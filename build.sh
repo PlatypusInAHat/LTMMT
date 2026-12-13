@@ -11,5 +11,5 @@ SERVER_SRC="server/main.c server/dispatch.c server/session.c server/auth.c serve
 echo "[build] server"
 gcc $CFLAGS $SERVER_SRC $COMMON -o bin/server.exe $LDFLAGS
 echo "[build] client"
-gcc $CFLAGS client/main.c common/net.c common/proto.c -o bin/client.exe -lws2_32
+gcc $CFLAGS client/menu.c common/net.c common/proto.c -o bin/client.exe -lws2_32
 echo "OK -> bin/"
