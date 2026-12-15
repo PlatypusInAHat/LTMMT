@@ -1,8 +1,3 @@
-/*
- * LTMMT - simple TCP load test written in C (Windows / Winsock).
- * 20 connected clients, each sends 50 authenticated PLACE_LIST requests.
- * Run with run_load_test.ps1; the script starts an isolated test server.
- */
 #define _WIN32_WINNT 0x0600
 #include "net.h"
 #include <windows.h>

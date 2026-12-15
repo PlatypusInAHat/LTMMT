@@ -1,11 +1,9 @@
-/* TCP framing tests with two real loopback sockets (Winsock). */
 #define _WIN32_WINNT 0x0600
 #include "net.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
-/* Create two TCP endpoints connected through 127.0.0.1. */
 static int make_pair(SOCKET *sender, SOCKET *receiver) {
     SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (listener == INVALID_SOCKET) return 0;
@@ -47,13 +45,11 @@ int main(void) {
     assert(net_startup() == 0);
     assert(make_pair(&sender, &receiver));
 
-    /* Normal frame: a four-byte length header and five bytes of data. */
     assert(send_frame(sender, "HELLO", 5) == 9);
     assert(recv_frame(receiver, data, sizeof(data), &length) == 9);
     assert(length == 5);
     assert(memcmp(data, "HELLO", 5) == 0);
 
-    /* Two successive frames must remain separate. */
     assert(send_frame(sender, "ONE", 3) == 7);
     assert(send_frame(sender, "TWO", 3) == 7);
     assert(recv_frame(receiver, data, sizeof(data), &length) == 7);
@@ -61,12 +57,10 @@ int main(void) {
     assert(recv_frame(receiver, data, sizeof(data), &length) == 7);
     assert(length == 3 && memcmp(data, "TWO", 3) == 0);
 
-    /* A zero-length payload is allowed. */
     assert(send_frame(sender, "", 0) == 4);
     assert(recv_frame(receiver, data, sizeof(data), &length) == 4);
     assert(length == 0);
 
-    /* The sender rejects invalid frame lengths before transmission. */
     assert(send_frame(sender, "X", -1) == -1);
     assert(send_frame(sender, "X", MAX_FRAME + 1) == -1);
 
@@ -74,14 +68,12 @@ int main(void) {
     assert(recv_frame(receiver, data, sizeof(data), &length) == 0);
     closesocket(receiver);
 
-    /* Reject a frame whose payload exceeds the receiver buffer. */
     assert(make_pair(&sender, &receiver));
     assert(send_frame(sender, "ABCDE", 5) == 9);
     assert(recv_frame(receiver, data, 4, &length) == -1);
     closesocket(sender);
     closesocket(receiver);
 
-    /* Reject a declared frame size larger than MAX_FRAME. */
     assert(make_pair(&sender, &receiver));
     const unsigned char too_big[4] = {0, 1, 0, 1}; /* 65537 bytes. */
     assert(send_all(sender, (const char *)too_big, 4) == 4);
@@ -89,7 +81,6 @@ int main(void) {
     closesocket(sender);
     closesocket(receiver);
 
-    /* A broken connection must not be accepted as a complete frame. */
     assert(make_pair(&sender, &receiver));
     const unsigned char header[4] = {0, 0, 0, 5};
     assert(send_all(sender, (const char *)header, 4) == 4);
@@ -99,7 +90,6 @@ int main(void) {
     closesocket(sender);
     closesocket(receiver);
 
-    /* Invalid sockets should cause networking functions to fail cleanly. */
     assert(send_all(INVALID_SOCKET, "X", 1) == -1);
     assert(recv_all(INVALID_SOCKET, data, 1) == -1);
     assert(send_frame(INVALID_SOCKET, "X", 1) == -1);

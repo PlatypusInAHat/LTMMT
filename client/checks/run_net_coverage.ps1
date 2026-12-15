@@ -1,4 +1,3 @@
-# Build, run, and measure coverage for common/net.c on Windows (MinGW-w64).
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $work = Join-Path $env:TEMP 'ltm_net_coverage'
