@@ -52,9 +52,13 @@ class TagDeliveryTest(unittest.TestCase):
                 self.assertEqual(reply[:2], ["OK", "login"])
                 return reply[2]
 
-            a = login(alice, "alice")
             b = login(bob, "bob")
+            self.assertEqual(bob.request("FRIEND_REQ", b, "missing"), "ERR|no_user")
+            self.assertEqual(bob.request("FRIEND_REQ", b, "bob"), "ERR|self")
             self.assertEqual(bob.request("FRIEND_REQ", b, "alice"), "OK|sent")
+            self.assertEqual(bob.request("FRIEND_REQ", b, "alice"), "ERR|exists")
+            self.assertNotIn("missing", (Path(work) / "data/friends.txt").read_text())
+            a = login(alice, "alice")
             self.assertEqual(alice.request("FRIEND_ACCEPT", a, "bob"), "OK|accepted")
             self.assertEqual(alice.request("PLACE_ADD", a, "May", "Hue", "CAFE"), "OK|place_add|1")
             self.assertEqual(alice.request("PLACE_TAG", a, "1", "bob"), "OK|tagged")

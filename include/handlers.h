@@ -8,6 +8,7 @@ typedef int (*handler_fn)(SOCKET fd, proto_msg *m);
 
 int dispatch(SOCKET fd, proto_msg *m);
 
+int account_exists(const char *name);
 int h_register(SOCKET fd, proto_msg *m);
 int h_login(SOCKET fd, proto_msg *m);
 int h_logout(SOCKET fd, proto_msg *m);

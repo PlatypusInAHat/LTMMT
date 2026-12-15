@@ -86,6 +86,7 @@ int h_friend_req(SOCKET fd, proto_msg *m) {
     if (m->argc < 3) return send_err(fd, "args");
     const char *to = m->argv[2];
     if (strcmp(u, to) == 0) return send_err(fd, "self");
+    if (!account_exists(to)) return send_err(fd, "no_user");
     char st[32];
     if (status_of(u, to, st, sizeof(st), NULL, 0) == 0) return send_err(fd, "exists");
     if (update_status(u, to, "PENDING", 1) != 0) return send_err(fd, "io");

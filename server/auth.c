@@ -30,6 +30,10 @@ static int user_find(const char *name, char *out_hash, int cap) {
     return rc;
 }
 
+int account_exists(const char *name) {
+    return user_find(name, NULL, 0) == 0;
+}
+
 int h_register(SOCKET fd, proto_msg *m) {
     if (m->argc < 3) return send_err(fd, "args");
     const char *u = m->argv[1];
