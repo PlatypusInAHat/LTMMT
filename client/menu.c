@@ -24,6 +24,8 @@ typedef struct {
 } Client;
 
 static Client client;
+static HWND gui_window;
+static wchar_t gui_notice[512];
 
 static int input_line(const char *label, char *s, int cap) {
     printf("%s", label);
@@ -99,6 +101,12 @@ static DWORD WINAPI receive_thread(LPVOID arg) {
             if (recv_frame(c->sock, buf, MAX_FRAME, &len) <= 0 || len <= 0) break;
             buf[len] = '\0';
             if (strncmp(buf, "NOTIFY|", 7) == 0) {
+                if (gui_window) {
+                    EnterCriticalSection(&c->lock);
+                    MultiByteToWideChar(CP_UTF8, 0, buf, -1, gui_notice, 512);
+                    LeaveCriticalSection(&c->lock);
+                    PostMessageW(gui_window, WM_APP + 1, 0, 0);
+                }
                 printf("\n[Thong bao] %s\n", buf);
                 fflush(stdout);
                 continue;
@@ -531,7 +539,7 @@ static int probe_server(void) {
     return strcmp(reply, "ERR|unknown_cmd") != 0;
 }
 
-int main(int argc, char *argv[]) {
+static int console_main(int argc, char *argv[]) {
     const char *host = "127.0.0.1";
     const char *port = "5500";
     int probe = argc > 1 && strcmp(argv[1], "--probe") == 0;
@@ -597,3 +605,11 @@ int main(int argc, char *argv[]) {
     net_cleanup();
     return result;
 }
+
+#ifdef LOCATION_GUI
+#include "window.h"
+#else
+int main(int argc, char **argv) {
+    return console_main(argc, argv);
+}
+#endif

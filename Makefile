@@ -14,7 +14,10 @@ all: $(BIN)/server.exe $(BIN)/client.exe
 $(BIN)/server.exe: $(SERVER_SRC) | $(BIN)
 	$(CC) $(CFLAGS) $(SERVER_SRC) -o $@ $(LDFLAGS)
 
-$(BIN)/client.exe: $(CLIENT_SRC) | $(BIN)
+$(BIN)/client-gui.exe: $(CLIENT_SRC) client/window.h client/validate.h | $(BIN)
+	$(CC) $(CFLAGS) -DLOCATION_GUI $(CLIENT_SRC) -o $@ -mwindows $(CLIENT_LDFLAGS) -lgdi32
+
+$(BIN)/client.exe: $(CLIENT_SRC) client/validate.h | $(BIN)
 	$(CC) $(CFLAGS) $(CLIENT_SRC) -o $@ $(CLIENT_LDFLAGS)
 
 $(BIN):

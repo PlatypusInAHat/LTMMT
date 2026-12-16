@@ -1,38 +1,26 @@
-# Client - Quan ly dia diem
+# Danh mục địa điểm trên Windows
 
-Client viet bang C, su dung Winsock va giao thuc cua Server trong repo LTMMT.
+Build từ thư mục gốc trong MSYS2 UCRT64 bằng `bash build.sh`. Khởi động `bin/server.exe`, sau đó mở `bin/client.exe`. Client hiển thị menu trong terminal. Nhập số rồi nhấn Enter để đăng ký, đăng nhập hoặc chọn chức năng. Client kết nối tới `127.0.0.1` cổng `5500`. Để chọn máy chủ khác, chạy `bin/client.exe HOST PORT`.
 
-## Chay chuong trinh
+## Menu dòng lệnh
 
-Tai thu muc goc:
+Sau khi đăng nhập, chọn 1–4 để xem, thêm, sửa hoặc xóa địa điểm; 5–9 để quản lý bạn bè; 10 để gắn thẻ; 11 để xem địa điểm được gắn thẻ; 12 để đăng xuất. Chọn 0 để thoát.
 
-```powershell
-mkdir bin
-gcc -std=c11 -Wall -Wextra -O2 -Iinclude client/menu.c common/net.c common/proto.c -o bin/client.exe -lws2_32
-gcc -std=c11 -Wall -Wextra -O2 -Iinclude server/*.c common/*.c -o bin/server.exe -lws2_32 -lbcrypt
-```
+## GUI tùy chọn
 
-Terminal 1:
+Build bằng `make bin/client-gui.exe` trong MSYS2 UCRT64 và mở `bin/client-gui.exe`.
 
-```powershell
-.\bin\server.exe 5500
-```
+- Đăng ký tài khoản rồi đăng nhập trong cùng cửa sổ.
+- Trong **Địa điểm**, nhập tên, địa chỉ và chọn danh mục để thêm. Chọn một dòng do mình sở hữu để sửa, xóa hoặc gắn thẻ. Có thể chọn nhiều bạn bè khi gắn thẻ.
+- Trong **Bạn bè**, nhập tên tài khoản để gửi lời mời hoặc chọn một dòng để chấp nhận, từ chối hay hủy kết bạn.
+- Mở **Được gắn thẻ** để xem địa điểm bạn bè đã chia sẻ. Nút **Làm mới** tải lại dữ liệu từ Server.
 
-Terminal 2:
+## Kiểm thử
 
-```powershell
-.\bin\client.exe 127.0.0.1 5500
-```
-
-## Chuc nang
-
-Dang ky, dang nhap, dang xuat, them/xem/sua/xoa dia diem, ket ban, huy ket ban, tag dia diem va nhan thong bao.
-
-## Kiem thu
+Từ thư mục gốc, chạy các lệnh sau trong PowerShell với GCC trên PATH.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\client\checks\run_tests.ps1
 powershell -ExecutionPolicy Bypass -File .\client\checks\smoke.ps1
+python client/checks/test_tag_notify.py
 ```
-
-Khi thêm hoặc sửa địa điểm, chọn danh mục từ danh sách Server trả về. Trong mục 10, chọn ID địa điểm của mình và nhập một hoặc nhiều tài khoản bạn bè cách nhau bằng dấu cách. Mục 11 hiển thị địa điểm đã được gắn thẻ.
